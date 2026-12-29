@@ -89,7 +89,7 @@ async function buscarCodigo(codigo) {
   const k = claveCodigo(codigo), sabido = LA.uno('codigos', k);
   if (sabido) return { nombre: sabido.nombre, categoria: sabido.categoria, unidad: sabido.unidad, sitio: sabido.sitio, sabido: true };
   if (k.endsWith('x')) return null;
-  const control = new AbortController(), t = setTimeout(() => control.abort(), 8000);
+  const control = new AbortController(), t = setTimeout(() => control.abort(), 6000);
   try {
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(codigo)}.json?fields=product_name,product_name_es,generic_name_es,brands,categories_tags`, { signal: control.signal, referrerPolicy: 'no-referrer', credentials: 'omit' });
     if (r.status === 404) return null;
