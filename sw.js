@@ -1,6 +1,6 @@
 /* Neverapp sin internet: guarda la app entera en el móvil. Los datos no pasan por aquí (IndexedDB y el buzón). */
 'use strict';
-const CAJA = 'neverapp-1.3-f9563f4e84';
+const CAJA = 'neverapp-1.4-925f661f84';
 const ARCHIVOS = ['./', 'app.js', 'avisos.js', 'datos.js', 'dibujos.js', 'escaner.js', 'estilo.css', 'gestos.js', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'icono.svg', 'letras/fredoka.woff2', 'letras/nunito.woff2', 'letras/sora.woff2', 'libs/qrcode.js', 'libs/zxing.js', 'libs/zxing_reader.wasm', 'manifest.webmanifest', 'palabras.js'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const caja = await caches.open(CAJA);

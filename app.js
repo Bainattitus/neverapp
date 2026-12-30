@@ -6,7 +6,7 @@
    escaner.js; entender las palabras, en palabras.js.
    ===================================================================== */
 'use strict';
-const VERSION = '1.3';
+const VERSION = '1.4';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -287,7 +287,7 @@ function pintarNav() {
     nav.innerHTML = `<span class="lente" id="lente" aria-hidden="true"></span>
       <a href="#inicio" data-nav="inicio">${I.nevera}<span>Nevera</span></a>
       <a href="#compra" data-nav="compra">${I.cesta}<span>Compra</span><b class="chapa" id="chapa"></b></a>
-      <button class="disparo" data-accion="disparo" aria-label="Escanear, decirlo o hacer fotos">${I.camara}</button>
+      <button class="disparo" data-accion="disparo" aria-label="Apuntar algo">${I.mas}</button>
       <a href="#favoritos" data-nav="favoritos">${I.estrella}<span>Favoritos</span></a>
       <a href="#fotos" data-nav="fotos">${I.foto}<span>Fotos</span></a>`;
   }
@@ -303,7 +303,7 @@ function fraseNever(faltan, pend, favs) {
   const [uno, ...mas] = xs.map(minus);
   if (uno) return ['sin ' + uno, !mas.length ? 'ya está en la lista' : mas.length < 3 ? mas.map(x => 'ni ' + x).join(' ') : `ni ${mas[0]} ni ${mas.length - 1} cosas más`,
     mas.length ? 'Todo apuntado en la lista de la compra.' : 'Cuando lo compres, táchalo y vuelve solo a la nevera.'];
-  if (!LA.lista('alimentos').length) return ['vacía', 'empieza por lo que tienes', 'Escanea la compra y marca con la estrella lo que no puede faltar: si se acaba, irá solo a la lista.'];
+  if (!LA.lista('alimentos').length) return ['vacía', 'empieza por lo que tienes', 'Apunta lo que tienes y marca con la estrella lo que no puede faltar: si se acaba, irá solo a la lista.'];
   const dias = [['te falta nada', 'lo tienes todo en casa'], ['vacía', 'hoy no pisas el súper']];  // un día una y otro día otra
   return [...dias[new Date().getDate() % 2], favs.length ? 'No hace falta comprar nada.' : 'Marca con la estrella lo que no puede faltar: si se acaba, irá solo a la lista.'];
 }
@@ -360,7 +360,7 @@ function dentroDe(sitio, favs) {
   </div>`;
   if (!cosas.length) {
     return cab + `<div class="nevera-vacia">${dibujoDe('Leche', 'Lácteos y huevos').svg}
-      <b>${sitio === 'nevera' ? 'Tu nevera está vacía' : 'Tu despensa está vacía'}</b>Escanea lo que tengas o dilo en voz alta.
+      <b>${sitio === 'nevera' ? 'Tu nevera está vacía' : 'Tu despensa está vacía'}</b>Toca el + y escribe lo que tengas, dilo o escanea la nevera.
       <button class="btn menta" data-accion="disparo">${I.codigo}Empezar</button></div>`;
   }
   const zonas = ZONAS[sitio], reparto = zonas.map(() => []);
@@ -439,7 +439,7 @@ function inventarioHTML(favs) {
             <span class="c">${esc(cantUd(a.cantidad, a.unidad))}</span></button>`;
         }).join('') : ''}
       </section>`;
-    }).join('') || '<p class="nada" style="padding:16px 14px">Aún no hay nada apuntado. Toca la cámara de abajo para empezar.</p>'}
+    }).join('') || '<p class="nada" style="padding:16px 14px">Aún no hay nada apuntado. Toca el + de abajo para empezar.</p>'}
   </div>`;
 }
 
@@ -484,7 +484,7 @@ function pintarCompra() {
       <div class="filas">${hechos.map(filaCompra).join('')}</div>
       <button class="btn menta" data-accion="compra-hecha">${I.check}Compra hecha</button></section>`;
   }
-  html += `<p class="nota-pie">Lo que tachas ya cuenta como en casa. Si luego lo escaneas, no se apunta dos veces.</p>
+  html += `<p class="nota-pie">Lo que tachas ya cuenta como en casa. Si luego pasas su código, no se apunta dos veces.</p>
     <div class="compra-acciones">
       <button class="btn secundario" data-accion="copiar">${I.copiar}Copiar la lista</button>
       <button class="btn secundario" data-accion="mandar-lista">${I.compartir}Mandarla</button>
@@ -572,8 +572,8 @@ const MAX_FOTOS = 6;
 function flujoNuevo(sitio, modo) {
   return { paso: 'elegir', modo: modo || 'escanear', sitio: sitio || (vista === 'despensa' ? 'despensa' : 'nevera'), imagenes: [], items: [], quitar: [], marcas: {}, texto: '', resultado: null };
 }
-function irAFoto(sitio, modo) {
-  F = flujoNuevo(sitio, modo || 'foto'); gastando = false;
+function irAFoto(sitio, modo, o = {}) {
+  F = Object.assign(flujoNuevo(sitio, modo || 'foto'), { destino: o.destino || 'casa' }); gastando = !!o.gastar;
   cerrarHoja();
   if (location.hash === '#foto') { pintar(true); window.scrollTo(0, 0); encenderCamara(); } else location.hash = '#foto';
 }
@@ -583,17 +583,17 @@ function pintarFoto() {
   const cuerpo = $('#fotoCuerpo'), cab = $('#fotoCab'), donde = laSitio(F.sitio), imgs = F.imagenes, elegir = F.paso === 'elegir';
   $('#camaraCaja').hidden = !conCamara();
   cab.innerHTML = !elegir ? '' : `<div class="flujo">
-      <div class="puertas" role="group" aria-label="Cómo lo apuntas" style="margin-top:0">${[['escanear', 'Escanear'], ['decir', 'Decirlo'], ['foto', 'Foto']].map(([v, t]) => `<button data-accion="f-modo" data-v="${v}" aria-pressed="${F.modo === v}">${t}</button>`).join('')}</div>
-      ${F.modo === 'escanear' ? `<h1 class="h1" style="margin-top:22px">${gastando ? '¿Qué se ha acabado?' : 'Escanea la compra'}</h1>
+      <div class="puertas modos" role="group" aria-label="Cómo lo apuntas" style="margin-top:0">${[['decir', 'Decirlo'], ['foto', 'Escanear nevera'], ['escanear', 'Código de barras']].map(([v, t]) => `<button data-accion="f-modo" data-v="${v}" aria-pressed="${F.modo === v}">${t}</button>`).join('')}</div>
+      ${F.modo === 'escanear' ? `<h1 class="h1" style="margin-top:22px">${gastando ? '¿Qué se ha acabado?' : 'Pasa los códigos de la compra'}</h1>
         ${gastando ? '<p class="lead">Pasa el envase vacío antes de tirarlo: se descuenta y va a la lista.</p>' : ''}` : ''}</div>`;
   if (elegir && F.modo === 'escanear') {
     cuerpo.innerHTML = `<div class="flujo" style="padding-top:0">${gastando ? `<button class="btn secundario" data-accion="gastar-nombre" style="margin-top:18px">Buscarlo por su nombre</button>` : bandejaHTML()}
-      <button class="enlace" data-accion="f-gastando">${gastando ? 'Volver a guardar la compra' : '¿Se ha acabado algo? Escanéalo también'}</button></div>`;
+      <button class="enlace" data-accion="f-gastando">${gastando ? 'Volver a guardar la compra' : '¿Se ha acabado algo? Pasa su código'}</button></div>`;
   } else if (elegir && F.modo === 'decir') {
-    cuerpo.innerHTML = `<div class="flujo" style="padding-top:0"><h1 class="h1" style="margin-top:22px">Dime lo que hay</h1>
+    cuerpo.innerHTML = `<div class="flujo" style="padding-top:0"><h1 class="h1" style="margin-top:22px">${F.destino === 'compra' ? 'Dime lo que falta' : 'Dime lo que hay'}</h1>
       <p class="lead">Toca el micrófono del teclado y ve diciéndolo, o escríbelo.</p>
-      <label class="campo"><textarea id="dictado" aria-label="Lo que hay" placeholder="Dos bricks de leche, media docena de huevos, tomates y un bote de garbanzos">${esc(F.texto)}</textarea></label>
-      <div id="dictadoVe"></div>${bandejaHTML()}</div>`;
+      <label class="campo"><textarea id="dictado" aria-label="${F.destino === 'compra' ? 'Lo que falta' : 'Lo que hay'}" placeholder="Dos bricks de leche, media docena de huevos, tomates y un bote de garbanzos">${esc(F.texto)}</textarea></label>
+      <div id="dictadoVe"></div>${F.destino === 'compra' ? '' : bandejaHTML()}</div>`;
     verDictado();
   } else if (elegir) {
     const ult = ultimoEscaneo(F.sitio), nAhora = enSitio(F.sitio).length;
@@ -626,7 +626,7 @@ function pintarFoto() {
       ${opcionesIA()}` : como === 'no' ? `
       <h1 class="h1">Para esto hace falta una IA</h1><p class="lead">Es la que mira la foto y saca la lista. Sin ella, la foto se guarda igual y lo que hay lo apuntas tú en un momento.</p>
       <button class="btn menta" data-accion="ia-sin" data-v="decir">${I.micro}Decirlo de viva voz</button>
-      <button class="btn secundario" data-accion="ia-sin" data-v="escanear">${I.codigo}Escanear los códigos</button>
+      <button class="btn secundario" data-accion="ia-sin" data-v="escanear">${I.codigo}Pasar los códigos de barras</button>
       <button class="btn secundario" data-accion="f-guardar-solo">${I.check}Guardar solo ${fotos}</button>
       <p class="letra-peq">ChatGPT y Gemini tienen versión gratis.</p>
       <button class="enlace" data-accion="ia-cambiar">Ya tengo una IA</button>` : como === 'activar' ? `
@@ -707,18 +707,26 @@ function verDictado() {
   if (!t) return;
   F.texto = t.value; F.leido = leerLista(t.value);
   $('#dictadoVe').innerHTML = F.leido.length ? `<ul class="hitems">${F.leido.map(i => `<li>${dibujoDe(i.nombre, i.categoria).svg}<span>${esc(i.nombre)}</span><b>${esc(cantUd(i.cantidad, i.unidad))}</b></li>`).join('')}</ul>
-    <button class="btn menta" data-accion="dictado-listo">${I.check}Eso es todo</button>` : '';
+    <button class="btn menta" data-accion="dictado-listo">${I.check}${F.destino === 'compra' ? 'Añadir a la lista' : 'Eso es todo'}</button>` : '';
+}
+// Algo que ya está en casa: a su sitio y fuera de la compra. Devuelve qué entró y cómo volver atrás.
+async function aCasa(b) {
+  const vuelve = [];
+  // Si ya se tachó en el súper, contaba como en casa: manda lo que se apunta ahora.
+  const enCarro = LA.lista('compra').find(c => c.comprado && c.entro && coincide(c.alimento, b.nombre));
+  if (enCarro) {
+    await sacar(enCarro.entro); await LA.borrar('compra', enCarro.id);
+    vuelve.push(async () => LA.crear('compra', Object.assign({}, enCarro, { entro: await meter({ nombre: enCarro.alimento, categoria: enCarro.categoria, cantidad: enCarro.entro.cant, unidad: enCarro.unidad }) })));
+  }
+  const entro = await meter(b), p = pendienteDe(b.nombre);
+  if (p && p.motivo !== 'favorito') { await LA.borrar('compra', p.id); vuelve.push(() => LA.crear('compra', p)); }
+  return { entro, vuelve };
 }
 async function guardarBandeja() {
   const van = B.filter(b => b.nombre.trim()), quedan = B.filter(b => !b.nombre.trim());
   for (const b of van) {
     b.nombre = mayus(b.nombre.trim());
-    // Si ya se tachó en el súper, contaba como en casa: manda lo que se escanea ahora.
-    const enCarro = LA.lista('compra').find(c => c.comprado && c.entro && coincide(c.alimento, b.nombre));
-    if (enCarro) { await sacar(enCarro.entro); await LA.borrar('compra', enCarro.id); }
-    await meter(b);
-    const p = pendienteDe(b.nombre);
-    if (p && p.motivo !== 'favorito') await LA.borrar('compra', p.id);
+    await aCasa(b);
     if (b.k) {
       const sabe = LA.uno('codigos', b.k), v = { nombre: b.nombre, categoria: b.categoria, unidad: b.unidad, sitio: b.sitio };
       if (!sabe) await LA.crear('codigos', Object.assign({ id: b.k }, v)); else if (Object.keys(v).some(x => sabe[x] !== v[x])) await LA.cambiar('codigos', b.k, v);
@@ -729,6 +737,62 @@ async function guardarBandeja() {
   if (quedan.length) { pintar(true); aviso(`${van.length === 1 ? 'Una guardada' : van.length + ' guardadas'}. Falta poner nombre a lo demás.`); return; }
   Object.assign(F, { paso: 'hecho', sitio: sitios.length === 1 ? sitios[0] : 'nevera', resultado: Object.assign({ n: van.length, sitios }, r) });
   Escaner.apagar(); pintar(true); window.scrollTo(0, 0);
+}
+
+/* ---------- El «+»: escribirlo y ya está; o decirlo, una foto o los códigos ---------- */
+let cola = Promise.resolve();  // lo escrito y los toques van de uno en uno, aunque se vaya deprisa
+const enCola = f => { cola = cola.then(() => intentar(f)); return cola; };
+function hojaApuntar(destino) {
+  abrirHoja(`<h2 class="h2">¿Qué apuntas?</h2><div class="puertas dos ap-destino" role="group" aria-label="Dónde va" id="apDestino"></div>
+    <form class="anadir ap-form" id="formApuntar" autocomplete="off"><input id="inApuntar" placeholder="Leche, 6 huevos…" enterkeyhint="done" autocapitalize="sentences" list="nombresCasa"><button type="submit">Añadir</button></form>
+    <div id="apFilas"></div><div id="apOtras"></div>`);
+  H = { tipo: 'apuntar', destino, filas: [] };
+  pintarApuntar();
+}
+function pintarApuntar() {
+  if (!H || H.tipo !== 'apuntar') return;
+  const compra = H.destino === 'compra', otra = (v, icono, t) => `<button data-accion="ap-otra" data-v="${v}">${icono}<span>${t}</span></button>`;
+  $('#apDestino').innerHTML = [['casa', 'Hay en casa'], ['compra', 'Falta comprar']].map(([v, t]) => `<button data-accion="ap-destino" data-v="${v}" aria-pressed="${H.destino === v}">${t}</button>`).join('');
+  $('#inApuntar').setAttribute('aria-label', compra ? 'Escribe lo que falta comprar' : 'Escribe lo que hay en casa');
+  $('#apFilas').innerHTML = H.filas.length ? `<div class="rev-lista">${H.filas.map(filaApuntada).join('')}</div><button class="btn principal" data-accion="ap-listo">${I.check}Listo</button>` : '';
+  $('#apOtras').innerHTML = H.filas.length ? '' : `<p class="ap-o">O si lo prefieres</p><div class="ap-otras">${otra('decir', I.micro, 'Decirlo')}${compra ? otra('gastar', I.codigo, 'Código del envase') : otra('foto', I.camara, 'Escanear nevera') + otra('escanear', I.codigo, 'Código de barras')}</div>`;
+}
+function filaApuntada(f, i) {
+  const a = f.entro && LA.uno('alimentos', f.entro.id), cuanto = f.unidad && f.unidad !== 'uds' ? cantUd(f.cantidad, f.unidad) + ' en ' : 'En ', total = a ? Number(a.cantidad) || 0 : 0;
+  const txt = f.entro ? `<button class="ap-txt" data-accion="ap-sitio" data-i="${i}" aria-label="${esc(f.nombre)}, en ${laSitio(a && a.sitio)}. Cambiarlo a ${laSitio(a && a.sitio === 'despensa' ? 'nevera' : 'despensa')}"><b>${esc(f.nombre)}</b><span>${esc(cuanto)}<u>${laSitio(a && a.sitio)}</u>${total > f.cantidad ? `, ${cant(total)} en total` : ''}</span></button>`
+    : `<div class="ap-txt"><b>${esc(f.nombre)}</b><span>${f.ya ? 'Ya estaba en la lista' : esc(cuanto) + 'la lista'}</span></div>`;
+  return `<div class="ap-fila">${dibujoDe(f.nombre, f.categoria).svg}${txt}${f.ya ? '' : `<div class="stepper"><button data-accion="ap-paso" data-i="${i}" data-d="-1" aria-label="${f.cantidad > 1 ? 'Uno menos' : `Quitar ${esc(f.nombre)}`}">${f.cantidad > 1 ? I.menos : I.papelera}</button><output>${cant(f.cantidad)}</output><button data-accion="ap-paso" data-i="${i}" data-d="1" aria-label="Uno más">${I.mas}</button></div>`}</div>`;
+}
+async function apuntar(texto, h) {
+  const xs = leerLista(texto), van = [], arriba = f => { h.filas = h.filas.filter(x => x !== f); if (!van.includes(f)) van.push(f); };  // lo último escrito, arriba y en su orden
+  if (!xs.length) xs.push({ nombre: mayus(texto), cantidad: 1, unidad: 'uds', categoria: 'Otros' });
+  if (h.destino === 'compra') {
+    const { nuevas, ya } = await ponerEnLista(xs);
+    for (const p of ya) { const f = van.concat(h.filas).find(x => x.id === p.id); if (f && !f.ya) f.cantidad = p.cantidad; arriba(f || { id: p.id, nombre: p.alimento, categoria: p.categoria, ya: true }); }
+    for (const p of nuevas) arriba({ id: p.id, nombre: p.alimento, categoria: p.categoria, cantidad: p.cantidad, unidad: p.unidad });
+  } else {
+    for (const x of xs) {
+      const { entro, vuelve } = await aCasa(x), a = LA.uno('alimentos', entro.id), f = van.concat(h.filas).find(y => y.entro && y.entro.id === entro.id);
+      if (f) { f.cantidad = Math.round((f.cantidad + x.cantidad) * 10) / 10; f.entro.cant = f.cantidad; f.vuelve.push(...vuelve); arriba(f); }
+      else arriba({ nombre: a.nombre, categoria: a.categoria, cantidad: x.cantidad, unidad: a.unidad, entro, vuelve });
+    }
+    await revisarFavoritos();
+  }
+  h.filas = van.concat(h.filas);
+  pintarApuntar();
+}
+async function pasoApuntado(f, h, mas) {
+  const n = mas ? (f.cantidad < 1 ? 1 : f.cantidad + 1) : f.cantidad > 1 ? f.cantidad - 1 : 0, a = f.entro && LA.uno('alimentos', f.entro.id);
+  if (!h.filas.includes(f)) return;
+  if (!n) {  // como si no se hubiera apuntado
+    if (f.entro) { await sacar(f.entro); for (const v of f.vuelve) await v(); } else if (LA.uno('compra', f.id)) await LA.borrar('compra', f.id);
+    h.filas = h.filas.filter(x => x !== f);
+  } else {
+    if (a) await LA.cambiar('alimentos', a.id, { cantidad: Math.round((Number(a.cantidad) + n - f.cantidad) * 10) / 10 }); else if (!f.entro && LA.uno('compra', f.id)) await LA.cambiar('compra', f.id, { cantidad: n });
+    f.cantidad = n; if (f.entro) f.entro.cant = n;
+  }
+  if (f.entro) await revisarFavoritos();
+  pintarApuntar();
 }
 
 /* ---------- La cámara ---------- */
@@ -1074,7 +1138,7 @@ function pintarCasa() {
       <button class="btn peligro" data-accion="reiniciar">Empezar de cero</button>
     </section>
     <div class="pie-casa"><p>Si compartes la nevera, viaja cifrada, también los avisos: solo pueden abrirla los móviles de tu casa.</p>
-      <p>Al escanear se pregunta por el número del código a <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, una base de datos libre (licencia ODbL).</p><p>Neverapp ${VERSION}</p></div>`;
+      <p>Al pasar un código de barras se pregunta por su número a <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, una base de datos libre (licencia ODbL).</p><p>Neverapp ${VERSION}</p></div>`;
 }
 const enlaceInvitar = s => location.origin + location.pathname.replace(/index\.html$/, '') + '#unirse=' + s;
 const llaveDe = t => (/(?:unirse=)?([\w-]{22})\s*$/.exec(String(t || '').trim()) || [])[1] || '';
@@ -1159,7 +1223,17 @@ const ACCIONES = {
   },
   hist: b => hojaHistorial(b.dataset.id),
   'foto-sitio': b => irAFoto(b.dataset.sitio),
-  disparo: () => { Escaner.prepararSonido(); irAFoto(null, 'escanear'); },
+  disparo: () => hojaApuntar(actual === 'compra' ? 'compra' : 'casa'),
+  'ap-destino': b => { H.destino = b.dataset.v; pintarApuntar(); },
+  'ap-otra': b => { const v = b.dataset.v, destino = H.destino; Escaner.prepararSonido(); irAFoto(null, v === 'gastar' ? 'escanear' : v, { destino, gastar: v === 'gastar' }); },
+  'ap-paso': b => { const h = H, f = h.filas[Number(b.dataset.i)]; return enCola(() => pasoApuntado(f, h, Number(b.dataset.d) > 0)); },
+  'ap-sitio': b => { const f = H.filas[Number(b.dataset.i)]; return enCola(async () => {
+    const a = LA.uno('alimentos', f.entro.id);
+    if (!a) return;
+    await sacar(f.entro); f.entro = await meter({ nombre: f.nombre, categoria: f.categoria, cantidad: f.cantidad, unidad: f.unidad, sitio: a.sitio === 'despensa' ? 'nevera' : 'despensa' });
+    pintarApuntar();
+  }); },
+  'ap-listo': async () => { const h = H, t = $('#inApuntar').value.trim(); if (t) await enCola(() => apuntar(t, h)); cerrarHoja(); },
   iman: () => hojaIman(),
   'iman-guardar': () => intentar(async () => {
     const nota = $('#imanTxt').value.trim();
@@ -1288,7 +1362,7 @@ const ACCIONES = {
   'repaso-borrar': b => intentar(async () => { await LA.borrar('fotos', b.dataset.id); cerrarHoja(); aviso('Fotos borradas.'); }),
 
   /* Escanear y decirlo */
-  'f-modo': b => { F.modo = b.dataset.v; gastando = false; Escaner.prepararSonido(); if (!conCamara()) Escaner.apagar(); pintar(true); encenderCamara(); },
+  'f-modo': b => { F.modo = b.dataset.v; F.destino = 'casa'; gastando = false; Escaner.prepararSonido(); if (!conCamara()) Escaner.apagar(); pintar(true); encenderCamara(); },
   'f-gastando': () => { gastando = !gastando; pintar(true); window.scrollTo(0, 0); if (!camaraMal) quePide(); },
   'gastar-nombre': () => hojaGastar(''),
   'camara-otra': () => encenderCamara(),
@@ -1297,7 +1371,7 @@ const ACCIONES = {
   'b-paso': b => { const x = B[Number(b.dataset.i)]; if (!x) return; x.cantidad = Number(b.dataset.d) > 0 ? (x.cantidad < 1 ? 1 : x.cantidad + 1) : (x.cantidad > 1 ? x.cantidad - 1 : 0.5); b.parentNode.querySelector('output').textContent = cant(x.cantidad); guardarBandejaLocal(); },
   'b-guardar': b => { b.disabled = true; return intentar(guardarBandeja); },
   'b-vaciar': () => { const antes = B; B = []; guardarBandejaLocal(); pintar(true); avisoBoton('Todo fuera.', 'Deshacer', () => { B = antes; guardarBandejaLocal(); pintar(true); }); },
-  'dictado-listo': () => { B = F.leido.map(i => ({ nombre: i.nombre, categoria: i.categoria, cantidad: i.cantidad, unidad: i.unidad, sitio: sitioDe(i.nombre, i.categoria), estado: 'listo' })).concat(B); F.texto = ''; guardarBandejaLocal(); pintar(true); },
+  'dictado-listo': async () => { if (F.destino === 'compra') { const t = F.texto; F.texto = ''; await anadirALista(t); location.hash = '#compra'; return; } B = F.leido.map(i => ({ nombre: i.nombre, categoria: i.categoria, cantidad: i.cantidad, unidad: i.unidad, sitio: sitioDe(i.nombre, i.categoria), estado: 'listo' })).concat(B); F.texto = ''; guardarBandejaLocal(); pintar(true); },
 
   /* Las fotos y su IA */
   'f-guardar-solo': b => { b.disabled = true; return intentar(async () => { await guardarFotos(F.sitio, [], ahoraLocal()); F.resultado = null; F.paso = 'hecho'; pintar(true); window.scrollTo(0, 0); }); },
@@ -1367,20 +1441,24 @@ const ACCIONES = {
   aqui: () => { recuerda('aqui', '1'); bienvenida('nombre'); }
 };
 
+async function ponerEnLista(xs, desde) {
+  const nuevas = [], ya = [];
+  for (const x of xs) {
+    const p = pendienteDe(x.nombre);
+    if (p) { if (x.dicha && p.cantidad !== x.cantidad) await LA.cambiar('compra', p.id, { cantidad: x.cantidad, motivo: 'mano' }); ya.push(LA.uno('compra', p.id)); continue; }
+    const c = desde || LA.lista('alimentos').find(a => coincide(a.nombre, x.nombre)), f = favDe(x.nombre);
+    nuevas.push(await LA.crear('compra', { alimento: x.nombre, cantidad: x.cantidad, unidad: x.dicha ? x.unidad : (c && c.unidad) || (f && f.unidad) || 'uds', categoria: c ? catDe(c.categoria, c.nombre) : adivinarCat(x.nombre), motivo: 'mano', detalle: '', comprado: false }));
+  }
+  if (nuevas.length) await avisarLista(nuevas.map(c => c.id));
+  return { nuevas, ya };
+}
 async function anadirALista(nombre, desde) {  // una cosa, o varias de una vez: «pan, 2 leches y tomates»
-  const xs = desde ? [{ nombre, cantidad: 1 }] : leerLista(nombre), nuevas = [], ya = [], ids = [];
+  const xs = desde ? [{ nombre, cantidad: 1 }] : leerLista(nombre);
   if (!xs.length && String(nombre).trim()) xs.push({ nombre: mayus(String(nombre).trim()), cantidad: 1, unidad: 'uds', categoria: 'Otros' });
   await intentar(async () => {
-    for (const x of xs) {
-      const p = pendienteDe(x.nombre);
-      if (p) { ya.push(p.alimento); if (x.dicha && p.cantidad !== x.cantidad) await LA.cambiar('compra', p.id, { cantidad: x.cantidad, motivo: 'mano' }); continue; }
-      const c = desde || LA.lista('alimentos').find(a => coincide(a.nombre, x.nombre)), f = favDe(x.nombre);
-      const puesta = await LA.crear('compra', { alimento: x.nombre, cantidad: x.cantidad, unidad: x.dicha ? x.unidad : (c && c.unidad) || (f && f.unidad) || 'uds', categoria: c ? catDe(c.categoria, c.nombre) : adivinarCat(x.nombre), motivo: 'mano', detalle: '', comprado: false });
-      nuevas.push(x.nombre); ids.push(puesta.id);
-    }
-    if (ids.length) await avisarLista(ids);
-    if (nuevas.length) aviso(`${mayus(listaNatural(nuevas.map((n, i) => i ? minus(n) : n)))}, a la lista.`);
-    else if (ya.length) aviso(`${listaNatural(ya)} ya ${ya.length > 1 ? 'están' : 'está'} en la lista.`);
+    const { nuevas, ya } = await ponerEnLista(xs, desde);
+    if (nuevas.length) aviso(`${mayus(listaNatural(nuevas.map((c, i) => i ? minus(c.alimento) : c.alimento)))}, a la lista.`);
+    else if (ya.length) aviso(`${listaNatural(ya.map(c => c.alimento))} ya ${ya.length > 1 ? 'están' : 'está'} en la lista.`);
   });
 }
 async function anadirFavorito(nombre) {
@@ -1504,6 +1582,7 @@ document.addEventListener('submit', async e => {
   const f = e.target, input = $('input', f), valor = input ? input.value.trim() : '';
   if (!valor) return;
   if (f.id === 'formAnadir') { input.value = ''; await anadirALista(valor); }
+  if (f.id === 'formApuntar') { const h = H; input.value = ''; input.focus(); await enCola(() => apuntar(valor, h)); }
   if (f.id === 'formFav') { input.value = ''; input.blur(); for (const x of leerLista(valor)) await anadirFavorito(x.nombre); }
   if (f.id === 'formNombre') { input.value = ''; input.blur(); await intentar(async () => { await LA.cambiar('equipo', LA.yo().id, { nombre: mayus(valor) }); aviso(`Hola, ${mayus(valor)}.`, LA.yo()); }); }
   if (f.id === 'formPegar') pedirUnirse(valor);

@@ -289,12 +289,12 @@ body.en-inicio{padding-bottom:0}
 .nav.arrastrando a{color:var(--tinta-2)}
 .nav.arrastrando a.encima{color:var(--glaciar-osc)}
 .nav.arrastrando a.encima svg.i{transform:scale(1.12)}
-/* La cámara: una gota menta dentro de la cápsula, con su brillo arriba */
+/* El «+»: una gota menta dentro de la cápsula, con su brillo arriba */
 .disparo{position:relative;z-index:1;justify-self:center;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:var(--tinta);
   background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.45),rgba(255,255,255,0) 55%),var(--menta);
   box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -2px 4px rgba(0,0,0,.12),0 6px 16px rgba(30,122,87,.38);transition:transform .15s}
 .disparo:active{transform:scale(.92)}
-.disparo svg.i{width:26px;height:26px;stroke-width:1.9}
+.disparo svg.i{width:30px;height:30px;stroke-width:2.2}
 .chapa{position:absolute;top:1px;left:calc(50% + 4px);min-width:19px;height:19px;border-radius:999px;background:var(--falta);color:#fff;
   font:700 11px/19px var(--texto);text-align:center;padding:0 5px}
 .chapa:empty{display:none}
@@ -607,6 +607,26 @@ body.en-inicio{padding-bottom:0}
 /* La primera vez: la hoja no se cierra hasta saber quién eres */
 .hoja.fija .hoja-x{display:none}
 .hoja.fija .hoja-panel::before{display:none}
+/* Los tres modos llevan nombre largo: en dos líneas, si hace falta */
+.puertas.modos button{white-space:normal;text-align:center;font-size:15px;line-height:1.12;padding:5px 6px}
+/* La hoja del «+»: se escribe y se ve entrar; debajo, las otras maneras */
+.puertas.ap-destino{margin:16px 0 0}
+.anadir.ap-form{margin:10px 0 0}
+.ap-form input::-webkit-calendar-picker-indicator{display:none!important}
+.ap-form + div .btn{margin-top:14px}
+.ap-o{margin:20px 4px 8px;color:var(--tinta-2);font-size:15px}
+.ap-otras{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--papel);border:1px solid var(--linea);border-radius:22px;overflow:hidden}
+.ap-otras button{min-height:92px;padding:14px 6px 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;font:600 15px/1.15 var(--titulos);color:var(--tinta);text-align:center}
+.ap-otras button + button{border-left:1px solid var(--linea)}
+.ap-otras button:active{background:var(--menta-claro)}
+.ap-otras svg.i{width:28px;height:28px;color:var(--menta-osc)}
+.ap-fila{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;min-height:62px}
+.ap-fila + .ap-fila{border-top:1px solid var(--linea)}
+.ap-fila > svg{width:34px;height:34px;flex:none}
+.ap-txt{flex:1;min-width:0;min-height:46px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;overflow-wrap:anywhere}
+.ap-txt b{font:600 17px/1.15 var(--titulos)}
+.ap-txt span{font-size:14px;line-height:1.25;color:var(--tinta-2)}
+.ap-txt u{color:var(--glaciar-osc);font-weight:700;text-underline-offset:3px}
 /* Con el teclado del iPhone abierto */
 .hoja-panel{bottom:var(--vv-abajo,0px);max-height:min(88vh,calc(var(--vv-alto,100vh) - 12px));overscroll-behavior:contain}
 .hoja-panel:focus{outline:none}
