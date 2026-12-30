@@ -17,12 +17,12 @@
 const LA = (function () {
   const BUZON = 'https://neverapp-buzon.bycash-app.workers.dev';
   const COLS = ['equipo', 'alimentos', 'favoritos', 'compra', 'fotos', 'codigos', 'casa'];
-  const RITMO = 5000, RITMO_LENTO = 20000, ESPERA = 12000, MONTON = 250;
+  const RITMO = [[60e3, 5000], [300e3, 15000], [Infinity, 30000]], ESPERA = 12000, MONTON = 250;
   const fichas = Object.fromEntries(COLS.map(c => [c, new Map()]));
   const vistas = new Map();      // lo que se enseña de cada colección, hasta que cambie
   const urls = new Map();        // foto → dirección para pintarla
   const oyentes = [];
-  let disp = '', yoId = null, casa = null, cola = [], porSubir = [], porBorrar = [];
+  let disp = '', yoId = null, casa = null, cola = [], porSubir = [], porBorrar = [], porAvisar = [];
   let ultimoSello = '', llaves = null, estadoRed = 'sola', enMarcha = null, otraVez = false, reloj = null, ultimoMovimiento = Date.now(), canal = null;
   const noEstan = new Map();     // fotos que el buzón aún no tiene: cuándo se miró
 
@@ -183,9 +183,9 @@ const LA = (function () {
 
   async function vuelta() {
     for (let n = 0; n < 60 && casa; n++) {
-      const esta = casa, lote = cola.slice(0, 300);
-      const r = lote.length || esta.nueva
-        ? await pedirJson('', 'POST', { nueva: !!esta.nueva, desde: esta.seq, era: esta.era, ops: lote.length ? [await cerrarJson(lote)] : [] })
+      const esta = casa, lote = cola.slice(0, 300), avisos = porAvisar.slice(), sobres = avisos.length ? await enSobres(avisos) : [];
+      const r = lote.length || esta.nueva || sobres.length
+        ? await pedirJson('', 'POST', { nueva: !!esta.nueva, desde: esta.seq, era: esta.era, ops: lote.length ? [await cerrarJson(lote)] : [], avisos: sobres })
         : await pedirJson(`?desde=${esta.seq}&era=${esta.era}`);
       if (casa !== esta) return;
       if (r.cerrada) { await salir(); avisar([{ cerrada: true, propio: true, col: '' }]); return; }
@@ -204,12 +204,14 @@ const LA = (function () {
         tocadas.add(clave(op.c, op.i));
       }
       if (r.puestos) cola.splice(0, lote.length);
+      if (avisos.length) { porAvisar = porAvisar.filter(x => !avisos.includes(x)); await kv('porAvisar', porAvisar); }
       Object.assign(casa, { seq: r.seq, era: r.era, nueva: false, invitado: false });
       await guardar(['fichas', 'kv'], s => {
         for (const k of tocadas) { const [c, i] = [k.slice(0, k.indexOf('/')), k.slice(k.indexOf('/') + 1)]; if (fichas[c] && fichas[c].has(i)) s('fichas').put(fichas[c].get(i), k); }
         s('kv').put(cola, 'cola'); s('kv').put(casa, 'casa');
       });
       if (cambios.length) { ultimoMovimiento = Date.now(); avisar(cambios.map(c => Object.assign(c, { item: LA.uno(c.col, c.id), propio: false }))); }
+      for (const u of r.muertos || []) for (const x of losAvisados()) if (x.e === u) await LA.borrar('casa', x.id);
       if (r.mas || cola.length) continue;
       if (r.monton > MONTON) await pedirJson('/base', 'PUT', { hasta: r.seq, era: r.era, datos: await cerrarJson(COLS.flatMap(c => [...fichas[c]].map(([i, f]) => [c, i, f]))) }).catch(() => {});
       return;
@@ -246,12 +248,32 @@ const LA = (function () {
     return enMarcha.then(() => programar());
   }
   function pronto(ms) { if (!casa) return; clearTimeout(reloj); reloj = setTimeout(sincronizar, ms); }
-  // Con la app delante mira cada 5 segundos; si nadie toca nada en 3 minutos, cada 20. Escondida, nunca.
-  function programar() { clearTimeout(reloj); if (casa && !document.hidden) reloj = setTimeout(sincronizar, cola.length && estadoRed === 'al-dia' ? 200 : Date.now() - ultimoMovimiento < 18e4 ? RITMO : RITMO_LENTO); }
+  // Con la app delante mira cada 5 segundos; si nadie toca nada en un minuto, cada 15, y a los cinco, cada 30. Escondida, nunca. Los avisos la despiertan antes.
+  function programar() { clearTimeout(reloj); if (casa && !document.hidden) reloj = setTimeout(sincronizar, cola.length && estadoRed === 'al-dia' ? 200 : RITMO.find(([hasta]) => Date.now() - ultimoMovimiento < hasta)[1]); }
+
+  /* ---------- Los avisos: quién los recibe va en la casa («aviso-…»), cifrado como lo demás ---------- */
+  const losAvisados = () => verCol('casa').filter(x => /^aviso-/.test(x.id));
+  async function enSobres(avisos) {
+    const a = losAvisados().filter(x => x.id !== 'aviso-' + disp && x.quien !== yoId && verCol('equipo').some(p => p.id === x.quien)), sale = [];
+    for (const { g, espera, dice, cuando } of avisos) {
+      if (Date.now() - cuando > 12 * 36e5) continue;  // sin cobertura desde ayer: ya no es noticia
+      const sobres = [];
+      if (dice) for (const x of a.slice(0, 12)) try { sobres.push(await Avisos.sobre(x, dice)); } catch (e) { /* unas llaves que no valen: los demás sí lo reciben */ }
+      if (sobres.length || !dice) sale.push({ g, de: disp, espera, sobres });
+    }
+    return sale;
+  }
+  // Al salir de una casa no se guarda a quién avisaba.
+  async function olvidarAvisados() {
+    const ids = [...fichas.casa.keys()].filter(i => /^aviso-/.test(i));
+    ids.forEach(i => fichas.casa.delete(i)); vistas.delete('casa'); porAvisar = [];
+    await guardar(['fichas', 'kv'], s => { ids.forEach(i => s('fichas').delete(clave('casa', i))); s('kv').delete('porAvisar'); });
+  }
 
   async function salir() {
     casa = null; llaves = null; cola = []; porSubir = []; porBorrar = []; clearTimeout(reloj);
     await guardar(['kv'], s => ['casa', 'cola', 'porSubir', 'porBorrar'].forEach(k => s('kv').delete(k)));
+    await olvidarAvisados();
     ponerRed('sola');
   }
   async function vaciar() {
@@ -265,7 +287,7 @@ const LA = (function () {
     const guardado = Object.fromEntries(await leer('kv'));
     disp = guardado.disp || Math.random().toString(36).slice(2, 7);
     if (!guardado.disp) await kv('disp', disp);
-    yoId = guardado.yo || null; cola = guardado.cola || []; porSubir = guardado.porSubir || []; porBorrar = guardado.porBorrar || [];
+    yoId = guardado.yo || null; cola = guardado.cola || []; porSubir = guardado.porSubir || []; porBorrar = guardado.porBorrar || []; porAvisar = guardado.porAvisar || [];
     for (const [k, f] of await leer('fichas')) {
       const n = k.indexOf('/'), c = k.slice(0, n);
       if (!fichas[c]) continue;
@@ -312,6 +334,15 @@ const LA = (function () {
       return id;
     },
 
+    /* Avisos a los demás móviles de casa. «g» es de qué va: uno nuevo sustituye al que aún no haya salido; sin «dice», lo anula. */
+    get movil() { return disp; },
+    avisados: () => losAvisados().map(x => copia(x)),
+    async mandarAviso(g, dice, espera) {
+      if (!casa) return;
+      porAvisar = porAvisar.filter(x => x.g !== g).concat({ g, dice: dice || null, espera: Math.max(0, Math.min(60, Math.round(espera || 0))), cuando: Date.now() });
+      await kv('porAvisar', porAvisar); pronto(250);
+    },
+
     /* Notas de este móvil, que no viajan a los demás */
     apuntar: (k, v) => kv('n:' + k, v),
     apuntado: k => leer('kv', 'n:' + k),
@@ -338,6 +369,7 @@ const LA = (function () {
       const yo = LA.yo();
       if (casa) { casa = null; clearTimeout(reloj); if (enMarcha) await enMarcha; }
       if (!juntar) await vaciar();
+      await olvidarAvisados();
       cola = juntar ? todoEnOps() : []; porSubir = juntar ? todasLasFotos() : []; porBorrar = [];
       casa = { s, seq: 0, era: '', invitado: true }; estadoRed = 'mirando';
       await guardar(['kv'], k => { k('kv').put(casa, 'casa'); k('kv').put(cola, 'cola'); k('kv').put(porSubir, 'porSubir'); k('kv').delete('porBorrar'); });
@@ -352,7 +384,7 @@ const LA = (function () {
     async copia() {
       const fotos = {};
       for (const [id, bytes] of await leer('fotos')) fotos[id] = b64(new Uint8Array(bytes));
-      return JSON.stringify({ neverapp: 1, fecha: ahora(), yo: yoId, colecciones: Object.fromEntries(COLS.map(c => [c, LA.lista(c)])), fotos });
+      return JSON.stringify({ neverapp: 1, fecha: ahora(), yo: yoId, colecciones: Object.fromEntries(COLS.map(c => [c, LA.lista(c).filter(x => !(c === 'casa' && /^aviso-/.test(x.id)))])), fotos });
     },
     // Sirve la copia de Neverapp y también los datos de la «Nevera al día» de antes.
     async recuperar(texto) {

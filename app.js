@@ -6,7 +6,7 @@
    escaner.js; entender las palabras, en palabras.js.
    ===================================================================== */
 'use strict';
-const VERSION = '1.2';
+const VERSION = '1.3';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -32,6 +32,7 @@ const I = {
   linterna: svg('<path d="M8 3.5h8v3.2l-1.8 3V19a1.5 1.5 0 0 1-1.5 1.5h-1.4A1.5 1.5 0 0 1 9.8 19V9.7L8 6.7zM8 6.7h8M12 12.6v2"/>'),
   compartir: svg('<path d="M12 14.5V3.8M8.2 7.4 12 3.6l3.8 3.8M8 10.5H6.6A1.6 1.6 0 0 0 5 12.1v6.3A1.6 1.6 0 0 0 6.6 20h10.8a1.6 1.6 0 0 0 1.6-1.6v-6.3a1.6 1.6 0 0 0-1.6-1.6H16"/>'),
   alInicio: svg('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'),
+  campana: svg('<path d="M6.4 16.6v-5.4a5.6 5.6 0 0 1 11.2 0v5.4l1.6 1.9H4.8z"/><path d="M10 21a2.2 2.2 0 0 0 4 0M12 5.6V3.8"/>'),
   casa: svg('<path d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.6 20.5v-5.8h4.8v5.8"/>')
 };
 const LOGO = '<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="2" width="18" height="24" rx="4.4" fill="#0AA5B8"/><path d="M5 10.7h18v1.3H5z" fill="#F6F1E8"/><rect x="8.2" y="5.4" width="1.8" height="3" rx=".9" fill="#fff"/><rect x="8.2" y="14.4" width="1.8" height="5.4" rx=".9" fill="#fff"/></svg>';
@@ -471,15 +472,17 @@ function pintarCompra() {
   </div>`;
   const sug = LA.lista('favoritos').filter(f => !pendienteDe(f.alimento)).map(f => f.alimento);
   $('#compraSug').innerHTML = sug.length ? `<span class="lbl">Tus favoritos:</span>` + sug.map(n => `<button class="chip" data-accion="sugerencia" data-n="${esc(n)}">${I.mas}${esc(n)}</button>`).join('') : '';
-  let html = '';
+  let html = preguntarAvisos() ? `<section class="bloque avisame">${I.campana}<div><b>¿Te aviso?</b><p>Cuando ${esc(otros.length === 1 ? otros[0].nombre : 'los de casa')} ${otros.length === 1 ? 'añada' : 'añadan'} algo a la lista o ${otros.length === 1 ? 'haga' : 'hagan'} la compra.</p></div>
+      <button class="btn menta" data-accion="avisos-si">Avísame</button><button class="btn fantasma" data-accion="avisos-no">Ahora no</button></section>` : '';
   if (!pend.length) html += `<div class="vacia-lista"><b>No falta nada</b>Cuando se acabe un favorito, aparecerá aquí solo. Y cualquiera de casa puede añadir cosas arriba.</div>`;
   CATS.forEach(cat => {
     const del = pend.filter(c => catDe(c.categoria, c.alimento) === cat);
     if (del.length) html += `<section class="grupo"><h2>${esc(cat)}</h2><div class="filas">${del.map(filaCompra).join('')}</div></section>`;
   });
   if (hechos.length) {
-    html += `<section class="carro"><div class="carro-cab"><h2>En el carro · ${hechos.length}</h2><button data-accion="vaciar">Vaciar lo tachado</button></div>
-      <div class="filas">${hechos.map(filaCompra).join('')}</div></section>`;
+    html += `<section class="carro"><div class="carro-cab"><h2>En el carro · ${hechos.length}</h2></div>
+      <div class="filas">${hechos.map(filaCompra).join('')}</div>
+      <button class="btn menta" data-accion="compra-hecha">${I.check}Compra hecha</button></section>`;
   }
   html += `<p class="nota-pie">Lo que tachas ya cuenta como en casa. Si luego lo escaneas, no se apunta dos veces.</p>
     <div class="compra-acciones">
@@ -1054,6 +1057,7 @@ function pintarCasa() {
         : `<p class="instr">Cada uno en su móvil, sin crear cuentas. Lo que cambie uno lo ven todos.</p>
           <button class="btn menta" data-accion="invitar">Invitar a alguien</button><button class="btn secundario" data-accion="me-invitan">Me han invitado</button>`}
     </section>
+    ${LA.casa ? `<section class="bloque" id="avisosCaja"><h2 class="h3">Avisos</h2>${avisosHTML()}</section>` : ''}
     <section class="bloque">
       <h2 class="h3">La IA de tus fotos</h2>
       <p class="instr">${{ preguntar: 'Saca la lista de una foto. Aún no has elegido cuál usas.', activar: 'La del iPhone. Falta poner su atajo.', atajo: 'La del iPhone, con el atajo Neverapp.', otra: 'La app de IA que tengas en el móvil.', no: 'Ninguna: las fotos solo se guardan.' }[iaDe()]}</p>
@@ -1069,7 +1073,7 @@ function pintarCasa() {
       <p class="instr">Borra la nevera, la lista y las fotos de este móvil.</p>
       <button class="btn peligro" data-accion="reiniciar">Empezar de cero</button>
     </section>
-    <div class="pie-casa"><p>Si compartes la nevera, viaja cifrada: solo pueden abrirla los móviles de tu casa.</p>
+    <div class="pie-casa"><p>Si compartes la nevera, viaja cifrada, también los avisos: solo pueden abrirla los móviles de tu casa.</p>
       <p>Al escanear se pregunta por el número del código a <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, una base de datos libre (licencia ODbL).</p><p>Neverapp ${VERSION}</p></div>`;
 }
 const enlaceInvitar = s => location.origin + location.pathname.replace(/index\.html$/, '') + '#unirse=' + s;
@@ -1180,11 +1184,14 @@ const ACCIONES = {
   }),
   'item-compra': b => hojaCompra(b.dataset.id),
   sugerencia: b => anadirALista(b.dataset.n),
-  vaciar: () => intentar(async () => {
-    const hechos = LA.lista('compra').filter(c => c.comprado);
+  'compra-hecha': b => { b.disabled = true; return intentar(async () => {
+    const hechos = LA.lista('compra').filter(c => c.comprado), quedan = LA.lista('compra').filter(c => !c.comprado).length, n = hechos.length;
+    if (!n) return;
     for (const c of hechos) await LA.borrar('compra', c.id);
-    aviso(`Fuera ${hechos.length} ${hechos.length === 1 ? 'cosa tachada' : 'cosas tachadas'}.`);
-  }),
+    await avisarCompra(hechos.map(c => c.alimento), quedan);
+    const saben = quienesReciben();
+    aviso(`Compra hecha: ${n} ${n === 1 ? 'cosa' : 'cosas'}.${saben.length ? ` Se lo digo a ${listaNatural(saben)}.` : ''}`);
+  }); },
   copiar: () => copiarLista(),
   /* Un alimento de casa */
   'ha-fav': () => {
@@ -1336,8 +1343,18 @@ const ACCIONES = {
   'copiar-invitacion': async () => { try { await navigator.clipboard.writeText(enlaceInvitar(invitacion)); aviso('Copiada. Ahora añade Neverapp a tu pantalla de inicio.'); } catch (e) { aviso('No se ha podido copiar. Copia el enlace del mensaje.'); } },
   'unir-juntar': () => unirse(H.s, true), 'unir-solo': () => unirse(H.s, false),
   dejar: () => abrirHoja('<h2 class="h2">Dejar de compartir</h2><p class="instr">En los dos casos, este móvil se queda con todo lo que hay ahora.</p><button class="btn principal" data-accion="dejar-yo">Salir solo yo</button><p class="instr">Los demás siguen compartiéndola.</p><button class="btn peligro" data-accion="dejar-todos" style="margin-top:18px">Cerrarla para todos</button><p class="instr">Cada móvil se queda con lo suyo y las invitaciones dejan de valer.</p>'),
-  'dejar-yo': () => intentar(async () => { await LA.salir(); cerrarHoja(); pintar(true); aviso('Ya no compartes la nevera.'); }),
-  'dejar-todos': () => intentar(async () => { await LA.cerrarCasa(); cerrarHoja(); pintar(true); aviso('Cerrada para todos.'); }),
+  'dejar-yo': () => intentar(async () => { await Avisos.quitar().catch(() => {}); await LA.sincronizar(); await LA.salir(); cerrarHoja(); pintar(true); aviso('Ya no compartes la nevera.'); }),
+  /* Los avisos */
+  'avisos-si': b => { b.disabled = true; b.textContent = 'Activando…'; return (async () => {
+    try {
+      if (await Avisos.activar()) { recuerda('avisos', 'si'); aviso('Hecho: te aviso con la app cerrada.'); }
+      else { recuerda('avisos', 'no'); aviso(AVISOS_APAGADOS); }
+    } catch (e) { aviso('No se han podido activar: ' + (e.message || 'prueba otra vez.')); }
+    pintar(true);
+  })(); },
+  'avisos-no': () => { recuerda('avisos', 'no'); pintar(true); aviso('Vale. Si cambias de idea, toca tu inicial, arriba.'); },
+  'avisos-quitar': () => intentar(async () => { recuerda('avisos', 'no'); await Avisos.quitar(); pintar(true); aviso('Ya no te aviso.'); }),
+  'dejar-todos': () => intentar(async () => { await LA.cerrarCasa(); await Avisos.soltar().catch(() => {}); cerrarHoja(); pintar(true); aviso('Cerrada para todos.'); }),
   copia: () => intentar(async () => {
     const nombre = `Neverapp ${ahoraLocal().slice(0, 10)}.json`, f = new File([await LA.copia()], nombre, { type: 'application/json' });
     let hecha = false;
@@ -1351,16 +1368,17 @@ const ACCIONES = {
 };
 
 async function anadirALista(nombre, desde) {  // una cosa, o varias de una vez: «pan, 2 leches y tomates»
-  const xs = desde ? [{ nombre, cantidad: 1 }] : leerLista(nombre), nuevas = [], ya = [];
+  const xs = desde ? [{ nombre, cantidad: 1 }] : leerLista(nombre), nuevas = [], ya = [], ids = [];
   if (!xs.length && String(nombre).trim()) xs.push({ nombre: mayus(String(nombre).trim()), cantidad: 1, unidad: 'uds', categoria: 'Otros' });
   await intentar(async () => {
     for (const x of xs) {
       const p = pendienteDe(x.nombre);
       if (p) { ya.push(p.alimento); if (x.dicha && p.cantidad !== x.cantidad) await LA.cambiar('compra', p.id, { cantidad: x.cantidad, motivo: 'mano' }); continue; }
       const c = desde || LA.lista('alimentos').find(a => coincide(a.nombre, x.nombre)), f = favDe(x.nombre);
-      await LA.crear('compra', { alimento: x.nombre, cantidad: x.cantidad, unidad: x.dicha ? x.unidad : (c && c.unidad) || (f && f.unidad) || 'uds', categoria: c ? catDe(c.categoria, c.nombre) : adivinarCat(x.nombre), motivo: 'mano', detalle: '', comprado: false });
-      nuevas.push(x.nombre);
+      const puesta = await LA.crear('compra', { alimento: x.nombre, cantidad: x.cantidad, unidad: x.dicha ? x.unidad : (c && c.unidad) || (f && f.unidad) || 'uds', categoria: c ? catDe(c.categoria, c.nombre) : adivinarCat(x.nombre), motivo: 'mano', detalle: '', comprado: false });
+      nuevas.push(x.nombre); ids.push(puesta.id);
     }
+    if (ids.length) await avisarLista(ids);
     if (nuevas.length) aviso(`${mayus(listaNatural(nuevas.map((n, i) => i ? minus(n) : n)))}, a la lista.`);
     else if (ya.length) aviso(`${listaNatural(ya)} ya ${ya.length > 1 ? 'están' : 'está'} en la lista.`);
   });
@@ -1515,6 +1533,54 @@ $('#inCopia').addEventListener('change', e => { const a = e.target.files[0]; e.t
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (menuAbierto) cerrarMenu(); else if (hojaAbierta()) ACCIONES['cerrar-hoja'](); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) Escaner.apagar(); else encenderCamara(); });
 
+/* ---------- Avisar a los demás: lo añadido a mano a la lista y la compra hecha ---------- */
+const AVISOS_APAGADOS = 'Están apagados en el móvil. Enciéndelos en Ajustes › Notificaciones › Neverapp.';
+let JUNTAR = 60e3; const COMO_MUCHO = 5 * 60e3;  // lo que se añade seguido va en un solo aviso, un minuto después de lo último
+const quienesReciben = () => { const yo = LA.yo() || {}; return [...new Set(LA.avisados().map(x => x.quien))].filter(q => q !== yo.id && persona(q)).map(q => persona(q).nombre); };
+const contar = xs => xs.length > 5 ? `${xs.slice(0, 4).join(', ')} y ${xs.length - 4} cosas más` : listaNatural(xs);
+const deLista = ns => contar(ns.map((n, i) => i ? minus(n) : mayus(n)));
+const lote = () => { try { return JSON.parse(recuerda('lote')); } catch (e) { return null; } };
+async function avisarLista(ids) {
+  if (!LA.casa) return;
+  const t = Date.now(); let l = lote();
+  if (!l || t - l.ultimo > JUNTAR || t - l.primero > COMO_MUCHO) l = { primero: t, ids: [] };
+  l.ultimo = t; l.ids.push(...ids); recuerda('lote', JSON.stringify(l));
+  await mandarLote(l);
+}
+async function mandarLote(l) {  // lo que se ha quitado mientras tanto no se cuenta
+  const ns = l.ids.map(i => LA.uno('compra', i)).filter(c => c && !c.comprado).map(c => c.alimento), yo = LA.yo() || {};
+  await LA.mandarAviso('lista', ns.length ? { t: `${yo.nombre} ha añadido a la lista`, b: `${deLista(ns)}.`, g: 'lista-' + yo.id } : null, Math.min(JUNTAR, l.primero + COMO_MUCHO - Date.now()) / 1000);
+}
+async function repasarLote(id) { const l = lote(); if (LA.casa && l && l.ids.includes(id) && Date.now() - l.ultimo < JUNTAR * .9) await mandarLote(l); }
+async function avisarCompra(ns, quedan) {
+  const yo = LA.yo() || {};
+  await LA.mandarAviso('hecha', { t: `${yo.nombre} ha hecho la compra`, b: `${deLista(ns)}.${quedan ? ` ${quedan === 1 ? 'Queda 1 cosa' : `Quedan ${quedan} cosas`} por comprar.` : ''}`, g: 'hecha-' + yo.id }, 0);
+}
+// Se pregunta una vez, en la compra y solo si hay alguien más en casa.
+const preguntarAvisos = () => !!LA.casa && LA.equipo().length > 1 && !recuerda('avisos') && Avisos.puede() && Avisos.permiso() !== 'denied' && !Avisos.mio();
+function avisosHTML() {
+  const instr = x => `<p class="instr">${x}</p>`, los = quienesReciben(), otros = los.length ? instr(`También los recibe${los.length > 1 ? 'n' : ''} ${esc(listaNatural(los))}.`) : '';
+  if (!Avisos.puede()) return instr(ES_IOS && !INSTALADA ? 'Para recibirlos, pon Neverapp en tu pantalla de inicio y ábrela desde su icono.' : 'Este móvil no deja recibir avisos en apps web.') + otros;
+  if (Avisos.permiso() === 'denied') return instr(AVISOS_APAGADOS) + otros;
+  if (Avisos.mio() && Avisos.permiso() === 'granted') return instr('Te aviso cuando los de casa añaden algo a la lista o hacen la compra.') + otros + '<button class="btn fantasma" data-accion="avisos-quitar">Quitar los avisos</button>';
+  return instr('Entérate, con la app cerrada, cuando los de casa añadan algo a la lista o hagan la compra.') + otros + '<button class="btn menta" data-accion="avisos-si">Avísame</button>';
+}
+let repasados = '';  // en cada casa y cada vez que se abre: que este móvil siga apuntado
+function repasarAvisos() {
+  if (!LA.casa) { repasados = ''; return; }
+  if (LA.red !== 'al-dia' || repasados === LA.casa.llave || recuerda('avisos') !== 'si') return;
+  repasados = LA.casa.llave; Avisos.repasar().catch(() => {});
+}
+// Al tocar un aviso se va a la lista, la abra como la abra el móvil.
+async function irDeAviso() {
+  const x = await LA.apuntado('ir').catch(() => null);
+  if (!x) return;
+  await LA.apuntar('ir', null);
+  if (Date.now() - x.cuando < 60e3 && LA.yo()) { if (hojaAbierta()) cerrarHoja(); location.hash = '#compra'; }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (!e.data || !e.data.aviso) return; LA.sincronizar(); if (e.data.aviso === 'ir') irDeAviso(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) irDeAviso(); });
+
 /* ---------- Lo que hacen los otros móviles de casa ---------- */
 function mensajeAjeno(cambios) {
   const de = c => (c.por && persona(c.por)) || null;
@@ -1555,15 +1621,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { await LA.listo; } catch (e) { pintar(true); aviso('Este navegador no deja guardar datos. Sal del modo privado y vuelve a abrirla.'); return; }
   try { B = JSON.parse(recuerda('bandeja') || '[]').map(b => Object.assign(b, { estado: b.nombre ? 'listo' : 'nuevo' })); } catch (e) { B = []; }
   LA.alCambiar(cambios => {
-    pintarPronto();
-    if (cambios.some(c => c.cerrada)) aviso('Han cerrado la nevera compartida. Aquí sigue todo lo tuyo.');
+    pintarPronto(); repasarAvisos();
+    for (const c of cambios) if (c.propio && c.col === 'compra' && c.accion !== 'cambiar') repasarLote(c.id);
+    if (cambios.some(c => c.cerrada)) { Avisos.soltar().catch(() => {}); aviso('Han cerrado la nevera compartida. Aquí sigue todo lo tuyo.'); }
     const ajenos = cambios.filter(c => c.propio === false && c.por);
     if (ajenos.some(c => c.col === 'compra')) quitarRepetidos();
     const m = ajenos.length ? mensajeAjeno(ajenos) : null;
     if (m) aviso(m[0], m[1]);
   });
   window.addEventListener('hashchange', ir);
-  await recuperarPendiente();
+  await recuperarPendiente(); await irDeAviso(); repasarAvisos();
   if (!LA.yo()) invitacion = /unirse=/.test(location.hash) ? llaveDe(location.hash) : '';
   ir();
   if (!LA.yo() && !hojaAbierta() && !(H && H.tipo === 'bienvenida')) bienvenida();
