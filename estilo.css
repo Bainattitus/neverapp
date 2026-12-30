@@ -583,6 +583,11 @@ body.en-inicio{padding-bottom:0}
 .con-guardar .btn.principal{position:sticky;z-index:4;bottom:calc(max(10px, env(safe-area-inset-bottom) - 12px) + 72px + var(--fijo-abajo,0px))}
 .con-teclado .con-guardar .btn.principal{position:static}
 .btn.apagado,.btn:disabled{opacity:.5;box-shadow:none}
+.opciones{display:grid;gap:10px;margin-top:18px}
+.opcion{display:block;width:100%;min-height:64px;padding:12px 18px;border-radius:18px;background:var(--papel);border:1px solid var(--linea);text-align:left;color:var(--tinta)}
+.opcion b{display:block;font:600 17px/1.3 var(--titulos)}
+.opcion small{display:block;margin-top:2px;font-size:14px;color:var(--tinta-2)}
+.opcion[aria-pressed="true"]{border-color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta)}
 .pasos{list-style:none;margin-top:16px;display:grid;gap:14px;counter-reset:p}
 .pasos li{position:relative;padding-left:44px;counter-increment:p;min-height:32px}
 .pasos li::before{content:counter(p);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--menta);font:600 16px var(--titulos)}

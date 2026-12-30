@@ -312,6 +312,10 @@ const LA = (function () {
       return id;
     },
 
+    /* Notas de este móvil, que no viajan a los demás */
+    apuntar: (k, v) => kv('n:' + k, v),
+    apuntado: k => leer('kv', 'n:' + k),
+
     /* Compartir la casa */
     async invitar() {  // devuelve la llave de la casa; la primera vez, la estrena
       if (!casa) {

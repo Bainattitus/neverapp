@@ -63,9 +63,9 @@ function sitioDe(nombre, cat) {
 /* ---------- Leer una lista dicha o escrita ---------- */
 const NUMEROS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20, medio: 0.5, media: 0.5 };
 const NUM = '(?:\\d+(?:[.,]\\d+)?|½|(?:' + Object.keys(NUMEROS).join('|') + ')(?![\\p{L}]))';
-const ENVASES = [[/^(botellas?|botellines?)$/, 'botellas'], [/^(bricks?|briks?|brics?|cartones?|tetrabriks?|tetra\s?briks?)$/, 'bricks'], [/^(botes?|tarros?|frascos?)$/, 'botes'],
+const ENVASES = [[/^(botellas?|botellines?)$/, 'botellas'], [/^(bricks?|briks?|brics?|carton(?:es)?|tetrabriks?|tetra\s?briks?)$/, 'bricks'], [/^(botes?|tarros?|frascos?)$/, 'botes'],
   [/^(paquetes?|cajas?|packs?|sobres?)$/, 'paquetes'], [/^latas?$/, 'latas'], [/^bolsas?$/, 'bolsas'], [/^tarrinas?$/, 'tarrinas'], [/^(tapers?|tuppers?|tupers?|tupperwares?)$/, 'tápers'],
-  [/^mallas?$/, 'mallas'], [/^(piezas?|trozos?|barras?|unidad|unidades|uds?)$/, 'uds'], [/^bandejas?$/, 'bandejas'], [/^(kg|kgs|kilos?|kilogramos?)$/, 'kg'], [/^(g|gr|grs|gramos?)$/, 'g'], [/^(l|litros?)$/, 'l'], [/^docenas?$/, 'docena']];
+  [/^mallas?$/, 'mallas'], [/^(piezas?|trozos?|bloques?|cu[nñ]as?|envases?|barras?|unidad|unidades|uds?)$/, 'uds'], [/^bandejas?$/, 'bandejas'], [/^(kg|kgs|kilos?|kilogramos?)$/, 'kg'], [/^(g|gr|grs|gramos?)$/, 'g'], [/^(l|litros?)$/, 'l'], [/^docenas?$/, 'docena']];
 const envase = w => { const e = ENVASES.find(([rx]) => rx.test(plano(w))); return e ? e[1] : ''; };
 const RELLENO = /^(?:y|e|tambi[eé]n|luego|adem[aá]s|tengo|tenemos|hay|quedan?|me quedan?|nos quedan?|compra|comprar|a[nñ]ade|apunta|falta|faltan|necesito|necesitamos|hacen? falta|creo que|unos|unas|algo de|el|la|los|las)\s+/i;
 const SINGULAR_DE = { leches: 'leche', panes: 'pan', aguas: 'agua', aceites: 'aceite', arroces: 'arroz', mantequillas: 'mantequilla', cafes: 'café', atunes: 'atún' };
@@ -85,6 +85,9 @@ function leerTrozo(t) {  // «2 bricks de leche entera» → { nombre, cantidad,
   m = /^([\p{L}]+)\.?(?:\s+(?:de\s+)?|$)/u.exec(t);
   if (m && envase(m[1]) && (cantidad !== null || /\sde\s/i.test(m[0] + ' '))) { unidad = envase(m[1]); t = t.slice(m[0].length); }
   if (unidad === 'docena') { cantidad = 12 * (cantidad === null ? 1 : cantidad); unidad = 'uds'; m = /^([\p{L}]+)\s+de\s+/u.exec(t); if (m && envase(m[1])) { unidad = envase(m[1]); t = t.slice(m[0].length); } }
+  if (unidad) t = t.replace(/^(?:peque[nñ]|grand|median)[oae]s?\s+(?:de\s+)?/i, '');  // «1 frasco pequeño de especias»
+  if (unidad === 'bricks' && /^huevos?\b/i.test(t)) unidad = 'paquetes';  // «1 cartón de huevos»
+  if (unidad === 'paquetes' && /^leche\b/i.test(t)) unidad = 'bricks';  // «1 caja de leche»
   if (unidad === 'g') { cantidad = Math.max(0.1, Math.round((cantidad || 0) / 100) / 10); unidad = 'kg'; }
   if (unidad === 'l') unidad = '';  // los litros son envases: «2 litros de leche» son 2 bricks
   return { nombre: t.replace(/^de\s+/i, '').replace(/^[\s\-–·•*:.]+|[\s\-–·•*:.;]+$/g, '').replace(/\s+/g, ' '), cantidad, unidad };

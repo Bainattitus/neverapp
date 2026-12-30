@@ -6,7 +6,7 @@
    escaner.js; entender las palabras, en palabras.js.
    ===================================================================== */
 'use strict';
-const VERSION = '1.1';
+const VERSION = '1.2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -602,10 +602,9 @@ function pintarFoto() {
         <div class="bandeja">${imgs.map((f, i) => `<div class="ft" style="${fondoFoto(f)}"><span>${i + 1}</span>
             <button data-accion="f-quitar-foto" data-i="${i}" aria-label="Quitar la foto ${i + 1}">${I.x}</button></div>`).join('')}
           ${imgs.length < MAX_FOTOS ? `<label class="mas" for="inCamara" role="button">${I.camara}Otra foto</label>` : ''}</div>
-        ${iaDe() === 'atajo' ? '<button class="btn menta" data-accion="f-ia">Que la IA apunte lo que se ve</button>' : ''}
-        <button class="btn ${iaDe() === 'atajo' ? 'secundario' : 'principal'}" data-accion="f-guardar-solo">${I.check}Guardar ${iaDe() === 'atajo' ? 'solo ' : ''}${imgs.length === 1 ? 'la foto' : 'las fotos'}</button>
-        ${iaDe() === 'atajo' ? '' : `<button class="btn secundario" data-accion="f-ia">Que la IA apunte lo que se ve</button>
-        <p class="letra-peq">${iaDe() === 'activar' ? 'La primera vez te digo cómo activarla.' : 'Con la app de IA que ya tengas en el móvil.'}</p>`}`
+        ${conIA() ? '<button class="btn menta" data-accion="f-ia">Que la IA apunte lo que se ve</button>' : ''}
+        <button class="btn ${conIA() ? 'secundario' : 'principal'}" data-accion="f-guardar-solo">${I.check}Guardar ${conIA() ? 'solo ' : ''}${imgs.length === 1 ? 'la foto' : 'las fotos'}</button>
+        ${conIA() ? '' : `<button class="btn secundario" data-accion="f-ia">Que la IA apunte lo que se ve</button>`}`
       : `
         <div class="visor">${ult ? `<div class="visor-foto" style="${fondoFoto(ult.imagenes[0])}"></div>
             <p class="visor-pie"><span>Última vez <b>${esc(cuando(ult.fecha))}</b></span><span>${nAhora} ${nAhora === 1 ? 'cosa' : 'cosas'}</span></p>`
@@ -619,20 +618,28 @@ function pintarFoto() {
     const traer = paso('Tráela con un toque', F.aMano ? `<label class="campo" style="margin-top:8px"><textarea id="respuestaIA" aria-label="La respuesta de la IA" placeholder="2 bricks de leche entera&#10;6 huevos…">${esc(F.texto)}</textarea></label>
           <button class="btn principal" data-accion="f-leer">Ver lo que ha apuntado</button>` : `<button class="btn principal" data-accion="f-pegar">Pegar la respuesta</button>
           <button class="enlace" data-accion="f-amano">Pegarla a mano</button>`);
-    cuerpo.innerHTML = `<div class="flujo"><p class="paso-num">Fotos a ${donde}</p>${como === 'activar' ? `
+    cuerpo.innerHTML = `<div class="flujo"><p class="paso-num">Fotos a ${donde}</p>${como === 'preguntar' ? `
+      <h1 class="h1">¿Qué IA tienes?</h1><p class="lead">Para sacar la lista de una foto hace falta una. Solo te lo pregunto una vez.</p>
+      ${opcionesIA()}` : como === 'no' ? `
+      <h1 class="h1">Para esto hace falta una IA</h1><p class="lead">Es la que mira la foto y saca la lista. Sin ella, la foto se guarda igual y lo que hay lo apuntas tú en un momento.</p>
+      <button class="btn menta" data-accion="ia-sin" data-v="decir">${I.micro}Decirlo de viva voz</button>
+      <button class="btn secundario" data-accion="ia-sin" data-v="escanear">${I.codigo}Escanear los códigos</button>
+      <button class="btn secundario" data-accion="f-guardar-solo">${I.check}Guardar solo ${fotos}</button>
+      <p class="letra-peq">ChatGPT y Gemini tienen versión gratis.</p>
+      <button class="enlace" data-accion="ia-cambiar">Ya tengo una IA</button>` : como === 'activar' ? `
       <h1 class="h1">Activa la IA</h1><p class="lead">Una sola vez. Es gratis y usa la IA de tu iPhone.</p>
-      <ol class="pasos">${ATAJO ? paso('Añade el atajo', instr('Se abre Atajos. Toca «Añadir atajo» y vuelve aquí.') + '<button class="btn menta" data-accion="ia-atajo">Añadir el atajo</button>')
-        : paso('Crea un atajo que se llame Neverapp', '<button class="btn menta" data-accion="ia-crear">Copiar el encargo y abrir Atajos</button>')
-          + paso('Que salga al compartir', instr('Toca la «i» de abajo y enciende «Mostrar en hoja para compartir».'))
-          + paso('Añade «Usar modelo»', instr('Elige el modelo de la nube, pega el encargo y, detrás, pon la variable «Entrada del atajo».'))
-          + paso('Añade «Copiar al portapapeles»', instr('Tiene que copiar la respuesta del modelo.'))}
-        ${paso('Pruébalo con tu foto', '<button class="btn principal" data-accion="ia-lista">Ya está: probarlo</button>')}</ol>
+      <ol class="pasos">${paso('Añade el atajo', instr('Toca «Añadir atajo» en lo que se abre y vuelve aquí.') + '<button class="btn menta" data-accion="ia-atajo">Añadir el atajo</button>')}
+        ${imgs.length ? paso(`Pruébalo con ${una ? 'tu foto' : 'tus fotos'}`, instr('La primera vez pide permisos: di que sí.') + '<button class="btn principal" data-accion="ia-lista">Ya está: probarlo</button>') : paso('Vuelve aquí y hazle una foto', '<button class="btn principal" data-accion="ia-lista">Ya está</button>')}</ol>
       <p class="letra-peq">Hace falta Apple Intelligence: iPhone 15 Pro o más nuevo.</p>
-      <button class="btn secundario" data-accion="ia-otra">Prefiero usar otra IA</button>` : `
-      <h1 class="h1">${como === 'atajo' ? 'Que la lea tu iPhone' : 'Que la lea tu IA'}</h1>
-      <ol class="pasos">${como === 'atajo' ? paso(`Manda ${fotos}`, instr('En lo que se abre, baja y toca «Neverapp». Espera a que acabe.') + `<button class="btn menta" data-accion="f-mandar">${I.compartir}Mandar ${fotos}</button>`)
-        : paso(`Mándale ${fotos}`, instr('Elige tu app (Claude, ChatGPT, Gemini…). Lo que tiene que hacer ya va copiado: pégalo si no sale solo.') + `<button class="btn menta" data-accion="f-mandar">${I.compartir}Mandar ${fotos}</button>`) + paso('Copia su respuesta y vuelve aquí')}${traer}</ol>
-      ${como === 'atajo' ? '<button class="enlace" data-accion="ia-activar">¿No sale Neverapp? Míralo otra vez</button>' : ES_IOS ? '<button class="enlace" data-accion="ia-activar">Usar mejor la IA del iPhone</button>' : ''}`}
+      <button class="enlace" data-accion="ia-cambiar">Usar otra IA</button>` : como === 'atajo' ? `
+      <h1 class="h1">Tu iPhone está leyendo ${fotos}</h1><p class="lead">Cuando el atajo acabe y estés de vuelta, trae la lista.</p>
+      ${F.aMano ? `<label class="campo" style="margin-top:18px"><textarea id="respuestaIA" aria-label="La respuesta de la IA" placeholder="2 bricks de leche entera&#10;6 huevos…">${esc(F.texto)}</textarea></label>
+      <button class="btn menta" data-accion="f-leer">Ver lo que ha apuntado</button>` : `<button class="btn menta" style="margin-top:18px" data-accion="f-pegar">${I.check}Pegar la lista</button>`}
+      <button class="btn secundario" data-accion="f-lanzar">Abrir otra vez el atajo</button>
+      <button class="enlace" data-accion="ia-activar">¿No va? Revisa el atajo o usa otra IA</button>` : `
+      <h1 class="h1">Que la lea tu IA</h1>
+      <ol class="pasos">${paso(`Mándale ${fotos}`, instr('Elige tu app: ChatGPT, Gemini, Claude… Lo que tiene que hacer ya va copiado: pégalo si no sale solo.') + `<button class="btn menta" data-accion="f-mandar">${I.compartir}Mandar ${fotos} a mi IA</button>`) + paso('Copia su respuesta y vuelve aquí')}${traer}</ol>
+      <button class="enlace" data-accion="ia-cambiar">Usar otra IA</button>`}
       <button class="btn fantasma" data-accion="f-atras">Volver a las fotos</button></div>`;
   } else if (F.paso === 'revisar') {
     prepararQuitar();
@@ -822,20 +829,78 @@ async function tomarFotos(input) {
       F.imagenes.push({ peq, url: URL.createObjectURL(peq), grande: await reducir(a, 1600, 0.8) });
     } catch (e) { aviso(e.message); }
   }
+  prepararHoja();
   pintar(true);
 }
-// La IA del iPhone va con un atajo que se añade una vez: recibe las fotos al compartir y copia la lista. Su enlace de iCloud; vacío mientras no exista: entonces se explica cómo crearlo.
-const ATAJO = '';
+/* La IA que lee las fotos: la web no puede saber cuál hay, así que se pregunta una vez.
+   'activar' (la del iPhone, sin el atajo aún), 'atajo' (ya puesto), 'otra' (ChatGPT, Gemini…) o 'no'.
+   Con el atajo no hay que elegir nada: la app copia la foto, lo abre, él la lee y copia la lista. */
+// Todas las fotos en una sola imagen: al portapapeles va una, y tiene que ser PNG.
+async function juntarFotos(imgs) {
+  const n = imgs.length, col = n === 1 ? 1 : n <= 4 ? 2 : 3, lado = n === 1 ? 1500 : n <= 4 ? 1100 : 850, fotos = [];
+  for (const f of imgs) fotos.push(await new Promise((bien, mal) => { const i = new Image(), u = URL.createObjectURL(f.grande); i.onload = () => { URL.revokeObjectURL(u); bien(i); }; i.onerror = () => mal(new Error('No se ha podido leer la foto.')); i.src = u; }));
+  const t = fotos.map(i => { const k = Math.min(1, lado / Math.max(i.width, i.height)); return [Math.round(i.width * k), Math.round(i.height * k)]; });
+  const w = Math.max(...t.map(x => x[0])), h = Math.max(...t.map(x => x[1])), c = document.createElement('canvas'), g = 12;
+  c.width = w * col + g * (col - 1); const filas = Math.ceil(n / col); c.height = h * filas + g * (filas - 1);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  fotos.forEach((f, i) => x.drawImage(f, (i % col) * (w + g) + (w - t[i][0]) / 2, Math.floor(i / col) * (h + g) + (h - t[i][1]) / 2, t[i][0], t[i][1]));
+  return new Promise((bien, mal) => c.toBlob(b => b ? bien(b) : mal(new Error('No se ha podido preparar la foto.')), 'image/png'));
+}
+function prepararHoja() { if (!F.imagenes.length || !['activar', 'atajo'].includes(iaDe())) { F.hoja = null; return; } F.hoja = juntarFotos(F.imagenes); F.hoja.catch(() => {}); }
+// Al irse a la otra app, el iPhone puede cerrar esta: se apunta por dónde iba y al volver sigue ahí.
+const PENDIENTE = 20 * 60e3;
+async function apuntarPendiente() {
+  const f = F, imagenes = [];
+  if (!f.imagenes.length) return;
+  try {
+    for (const i of f.imagenes) imagenes.push({ peq: await i.peq.arrayBuffer(), grande: await i.grande.arrayBuffer() });
+    if (F === f && f.paso === 'ia') await LA.apuntar('ia', { cuando: Date.now(), sitio: f.sitio, imagenes });
+  } catch (e) { /* sin sitio: si se cierra, habrá que repetir la foto */ }
+}
+const olvidarPendiente = () => { LA.apuntar('ia', null).catch(() => {}); };
+async function recuperarPendiente() {
+  const p = await LA.apuntado('ia').catch(() => null);
+  if (!p) return;
+  olvidarPendiente();
+  if (Date.now() - p.cuando > PENDIENTE || !(conIA() || iaDe() === 'activar') || !LA.yo()) return;
+  F = flujoNuevo(p.sitio, 'foto');
+  F.imagenes = p.imagenes.map(i => { const peq = new Blob([i.peq], { type: 'image/jpeg' }); return { peq, url: URL.createObjectURL(peq), grande: new Blob([i.grande], { type: 'image/jpeg' }) }; });
+  F.paso = 'ia'; prepararHoja();
+  history.replaceState(null, '', '#foto');
+  apuntarPendiente();
+}
+function lanzarAtajo() {
+  F.paso = 'ia'; F.aMano = false; pintar(true); window.scrollTo(0, 0);
+  if (!F.hoja) prepararHoja();
+  let copia;
+  try { copia = navigator.clipboard.write([new ClipboardItem({ 'image/png': F.hoja })]); } catch (e) { copia = Promise.reject(e); }
+  apuntarPendiente();
+  return copia.then(() => abrirFuera('shortcuts://run-shortcut?name=Neverapp&input=clipboard'), () => { aviso('No se ha podido copiar la foto. Toca «Abrir otra vez el atajo».'); });
+}
+async function mandarFotos() {
+  const files = F.imagenes.map((f, i) => new File([f.grande], `nevera-${i + 1}.jpg`, { type: 'image/jpeg' })), text = ENCARGO(F.sitio);
+  try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* sin portapapeles */ }
+  if (!(navigator.canShare && navigator.canShare({ files }))) { aviso('Este navegador no deja mandar fotos. El encargo está copiado: pégalo en tu IA y añade la foto.'); return; }
+  apuntarPendiente();
+  try { await navigator.share({ files, text }); } catch (e) { if (e.name !== 'AbortError') aviso('No se ha podido mandar.'); }
+}
+const IAS = { activar: ['La del iPhone', 'Apple Intelligence: iPhone 15 Pro o más nuevo'], otra: ['ChatGPT, Gemini, Claude…', 'La app de IA que ya uses en el móvil'], no: ['No tengo ninguna', 'La foto se guarda y lo apuntas tú'] };
+const opcionesIA = () => `<div class="opciones">${Object.entries(IAS).filter(([v]) => v !== 'activar' || ES_IOS).map(([v, [t, s]]) => `<button class="opcion" data-accion="ia-elegir" data-v="${v}" aria-pressed="${(iaDe() === 'atajo' ? 'activar' : iaDe()) === v}"><b>${t}</b><small>${s}</small></button>`).join('')}</div>`;
+// El atajo, en su enlace de iCloud, para añadirlo de un toque. Lleva dentro el mismo encargo que ENCARGO(): si cambia uno, cambiar el otro.
+const ATAJO = 'https://www.icloud.com/shortcuts/3bafaf8c130d4d72a0ad369e2937b370';
 const abrirFuera = url => { const a = document.createElement('a'); a.href = url; document.body.appendChild(a); a.click(); a.remove(); };
-const iaDe = () => recuerda('ia') || (ES_IOS ? 'activar' : 'otra');
-const ponerIA = v => { recuerda('ia', v); F.aMano = false; pintar(true); window.scrollTo(0, 0); };
-const ENCARGO = s => `Apunta los alimentos que se ven en ${s === 'despensa' ? 'esta foto de mi despensa' : s ? 'esta foto de mi nevera' : 'estas fotos de mi nevera o mi despensa'}. Uno por línea, con la cantidad, el envase y un nombre corto sin marca, así:\n2 bricks de leche entera\n6 huevos\n1 lechuga\nSi algo sale en varias fotos, cuéntalo una vez. No escribas nada más que la lista.`;
+const iaDe = () => recuerda('ia') || 'preguntar', conIA = () => ['atajo', 'otra'].includes(iaDe());
+const ponerIA = v => { recuerda('ia', v); F.aMano = false; prepararHoja(); pintar(true); window.scrollTo(0, 0); };
+const ENCARGO = s => `Apunta los alimentos que se ven en ${s === 'despensa' ? 'esta foto de mi despensa' : s ? 'esta foto de mi nevera' : 'esta imagen de mi nevera o mi despensa (puede llevar varias fotos juntas)'}. Lee las etiquetas para saber qué es cada cosa. Uno por línea: cuántos hay, el envase y un nombre corto y concreto, sin marca, así:\n3 latas de maíz\n1 tarro de miel\n4 peras\nSi hay varios iguales, ponlos en una sola línea con el total. Los huevos y la fruta, cuéntalos por unidades. Si algo sale en varias fotos, cuéntalo una vez. Si no sabes qué es algo, no lo pongas. No copies las cantidades del ejemplo. No escribas nada más que la lista.`;
 function leerRespuesta(t) {
   // Si no ha copiado la respuesta, en el portapapeles sigue el encargo, que lleva alimentos de ejemplo.
   if (/No escribas nada más que la lista/.test(t)) { aviso('Eso es lo que le pediste. Copia su respuesta y vuelve.'); return; }
   const x = leerLista(t);
   if (!x.length) { aviso('Ahí no veo alimentos. Copia la lista que te ha dado.'); return; }
-  F.items = x.map(i => ({ nombre: i.nombre, categoria: i.categoria, cantidad: i.cantidad, unidad: i.unidad, confianza: 'alta', nota: '' })); F.paso = 'revisar'; pintar(true); window.scrollTo(0, 0);
+  // La IA repite a veces la misma cosa: dos salsas picantes en dos líneas son dos salsas picantes.
+  const juntas = [];
+  for (const i of x) { const ya = juntas.find(j => plano(j.nombre).replace(/s$/, '') === plano(i.nombre).replace(/s$/, '') && j.unidad === i.unidad); if (ya) ya.cantidad = Math.min(99, ya.cantidad + i.cantidad); else juntas.push(i); }
+  F.items = juntas.map(i => ({ nombre: i.nombre, categoria: i.categoria, cantidad: i.cantidad, unidad: i.unidad, confianza: 'alta', nota: '' })); F.paso = 'revisar'; olvidarPendiente(); pintar(true); window.scrollTo(0, 0);
 }
 async function guardarFotos(sitio, items, fecha) {
   const imagenes = [];
@@ -988,6 +1053,11 @@ function pintarCasa() {
           <button class="btn menta" data-accion="invitar">Invitar a alguien</button><button class="btn fantasma" data-accion="dejar">Dejar de compartir</button>`
         : `<p class="instr">Cada uno en su móvil, sin crear cuentas. Lo que cambie uno lo ven todos.</p>
           <button class="btn menta" data-accion="invitar">Invitar a alguien</button><button class="btn secundario" data-accion="me-invitan">Me han invitado</button>`}
+    </section>
+    <section class="bloque">
+      <h2 class="h3">La IA de tus fotos</h2>
+      <p class="instr">${{ preguntar: 'Saca la lista de una foto. Aún no has elegido cuál usas.', activar: 'La del iPhone. Falta poner su atajo.', atajo: 'La del iPhone, con el atajo Neverapp.', otra: 'La app de IA que tengas en el móvil.', no: 'Ninguna: las fotos solo se guardan.' }[iaDe()]}</p>
+      <button class="btn secundario" data-accion="ia-hoja">${iaDe() === 'preguntar' ? 'Elegir' : 'Cambiar'}</button>
     </section>
     <section class="bloque">
       <h2 class="h3">Una copia, por si acaso</h2>
@@ -1185,7 +1255,7 @@ const ACCIONES = {
 
   /* Las fotos */
   'f-sitio': b => { F.sitio = b.dataset.v; pintar(true); },
-  'f-quitar-foto': b => { F.imagenes.splice(Number(b.dataset.i), 1); pintar(true); },
+  'f-quitar-foto': b => { F.imagenes.splice(Number(b.dataset.i), 1); prepararHoja(); pintar(true); },
   'f-paso': b => {
     const it = F.items[Number(b.dataset.i)];
     if (!it) return;
@@ -1224,21 +1294,28 @@ const ACCIONES = {
 
   /* Las fotos y su IA */
   'f-guardar-solo': b => { b.disabled = true; return intentar(async () => { await guardarFotos(F.sitio, [], ahoraLocal()); F.resultado = null; F.paso = 'hecho'; pintar(true); window.scrollTo(0, 0); }); },
-  'f-ia': () => { F.paso = 'ia'; pintar(true); window.scrollTo(0, 0); },
-  'f-atras': () => { F.paso = 'elegir'; pintar(true); window.scrollTo(0, 0); },
-  'f-mandar': async () => {
-    const files = F.imagenes.map((f, i) => new File([f.grande], `nevera-${i + 1}.jpg`, { type: 'image/jpeg' })), text = ENCARGO(F.sitio), atajo = iaDe() === 'atajo';
-    if (!atajo) try { navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* sin portapapeles */ }
-    if (!(navigator.canShare && navigator.canShare({ files }))) { aviso('Este navegador no deja mandar fotos. El encargo está copiado: pégalo en tu IA y añade la foto.'); return; }
-    try { await navigator.share(atajo ? { files } : { files, text }); } catch (e) { if (e.name !== 'AbortError') aviso('No se ha podido mandar.'); }
+  'f-ia': () => { if (iaDe() === 'atajo') return lanzarAtajo(); F.paso = 'ia'; F.aMano = false; pintar(true); window.scrollTo(0, 0); if (iaDe() === 'otra') return mandarFotos(); },
+  'f-atras': () => { F.paso = 'elegir'; olvidarPendiente(); pintar(true); window.scrollTo(0, 0); },
+  'f-mandar': () => mandarFotos(),
+  'ia-atajo': () => { apuntarPendiente(); abrirFuera(ATAJO); },
+  'ia-lista': () => { recuerda('ia', 'atajo'); if (F.imagenes.length) return lanzarAtajo(); F.paso = 'elegir'; pintar(true); window.scrollTo(0, 0); },
+  'ia-activar': () => ponerIA('activar'), 'ia-cambiar': () => ponerIA(null),
+  'ia-hoja': () => abrirHoja(`<h2 class="h2">¿Qué IA tienes?</h2><p class="instr">Es la que saca la lista de una foto.</p>${opcionesIA()}`),
+  'ia-elegir': b => {
+    const v = b.dataset.v;
+    if (!hojaAbierta()) { ponerIA(v); return; }
+    cerrarHoja(); if (v === 'activar' && iaDe() === 'atajo') return; recuerda('ia', v);
+    if (v !== 'activar') { pintar(true); aviso('Guardado.'); return; }
+    F = flujoNuevo(null, 'foto'); F.paso = 'ia'; location.hash = '#foto';
   },
-  'ia-atajo': () => { abrirFuera(ATAJO.replace('https://www.icloud.com/', 'workflow://')); },
-  'ia-crear': async () => { try { await navigator.clipboard.writeText(ENCARGO()); } catch (e) { aviso('No se ha podido copiar el encargo.'); return; } abrirFuera('shortcuts://create-shortcut'); },
-  'ia-lista': () => ponerIA('atajo'), 'ia-otra': () => ponerIA('otra'), 'ia-activar': () => ponerIA('activar'),
+  'ia-sin': b => { b.disabled = true; return intentar(async () => { const { sitio } = F; await guardarFotos(sitio, [], ahoraLocal()); irAFoto(sitio, b.dataset.v); aviso('Foto guardada.'); }); },
+  'f-lanzar': () => lanzarAtajo(),
   'f-pegar': async () => {
-    let t = '';
+    let t = null;
     try { t = await navigator.clipboard.readText(); } catch (e) { /* no deja leer: a mano */ }
-    if (t.trim()) leerRespuesta(t); else ACCIONES['f-amano']();
+    if (t === null) ACCIONES['f-amano']();
+    else if (t.trim()) leerRespuesta(t);
+    else aviso(iaDe() === 'atajo' ? 'Aún no hay lista. Espera a que acabe el atajo y vuelve a tocar.' : 'No hay nada copiado. Copia su respuesta y vuelve.');
   },
   'f-amano': () => { F.aMano = true; pintar(true); $('#respuestaIA').focus(); },
   'f-leer': () => leerRespuesta($('#respuestaIA').value),
@@ -1465,7 +1542,7 @@ function ir() {
   document.querySelectorAll('.pantalla').forEach(s => { s.hidden = s.id !== 'p-' + actual; });
   document.body.classList.toggle('en-inicio', actual === 'inicio');  // en el inicio, el suelo de madera llega hasta abajo
   if (actual === 'foto' && (!F || F.paso === 'hecho')) F = flujoNuevo();
-  if (antes === 'foto' && actual !== 'foto') Escaner.apagar();
+  if (antes === 'foto' && actual !== 'foto') { Escaner.apagar(); olvidarPendiente(); }
   if (hojaAbierta() && !['unirse', 'bienvenida'].includes(H && H.tipo)) cerrarHoja();
   pintar(true);
   window.scrollTo(0, 0);
@@ -1486,6 +1563,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (m) aviso(m[0], m[1]);
   });
   window.addEventListener('hashchange', ir);
+  await recuperarPendiente();
   if (!LA.yo()) invitacion = /unirse=/.test(location.hash) ? llaveDe(location.hash) : '';
   ir();
   if (!LA.yo() && !hojaAbierta() && !(H && H.tipo === 'bienvenida')) bienvenida();
